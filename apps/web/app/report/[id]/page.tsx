@@ -5,6 +5,7 @@ import { serverEnv } from "@/lib/env";
 import { SessionViewSchema } from "@/lib/session";
 import { SAMPLE_SCORECARD, SAMPLE_INTERVIEW } from "@/lib/sample-scorecard";
 import { Eyebrow } from "@/components/ui/eyebrow";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import {
@@ -20,6 +21,7 @@ import { LanguageReportCard } from "@/components/report/language-report-card";
 import { StrengthsGaps } from "@/components/report/strengths-gaps";
 import { ModelAnswers } from "@/components/report/model-answers";
 import { ScoringPoll } from "@/components/report/scoring-poll";
+import { RememberSession } from "@/components/session/recent-sessions";
 import {
   TranscriptSection,
   type TranscriptTurn,
@@ -200,6 +202,7 @@ function StatusShell({ children }: { children: React.ReactNode }) {
         <Link href="/" className="no-underline">
           <Eyebrow>DeepInterview</Eyebrow>
         </Link>
+        <ThemeToggle />
       </header>
       <div className="mt-16 flex justify-center">{children}</div>
     </main>
@@ -377,14 +380,18 @@ export default async function ReportPage({
 
   return (
     <main className="mx-auto max-w-[920px] px-6 py-12">
+      {loaded.state !== "sample" && <RememberSession id={id} />}
       {/* Header */}
       <header className="flex items-center justify-between">
         <Link href="/" className="no-underline">
           <Eyebrow>DeepInterview</Eyebrow>
         </Link>
-        {loaded.state === "sample" && (
-          <Badge variant="outline">Preview (sample data)</Badge>
-        )}
+        <div className="flex items-center gap-3">
+          {loaded.state === "sample" && (
+            <Badge variant="outline">Preview (sample data)</Badge>
+          )}
+          <ThemeToggle />
+        </div>
       </header>
 
       <div className="mt-6">
