@@ -39,6 +39,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import subprocess
+import sys
 from collections.abc import Callable
 from dataclasses import replace
 from types import SimpleNamespace
@@ -939,3 +941,32 @@ def test_load_context_with_retry_gives_up(monkeypatch: pytest.MonkeyPatch) -> No
         worker._load_context_with_retry("sess_x", SimpleNamespace(), timeout_sec=0.1)
     )
     assert got is None
+
+
+def test_preload_plugins_lets_job_threads_load_the_vad() -> None:
+    """On Windows LiveKit runs jobs as threads, where a first plugin import raises.
+
+    Runs in a fresh interpreter: elsewhere in this suite plugins are imported on
+    the main thread already, which would hide the failure.
+    """
+    pytest.importorskip("livekit.plugins.silero")
+    code = (
+        "import threading\n"
+        "from types import SimpleNamespace\n"
+        "from deepinterview_agent import worker\n"
+        "worker.preload_plugins()\n"
+        "proc, errors = SimpleNamespace(userdata={}), []\n"
+        "def job():\n"
+        "    try:\n"
+        "        worker.prewarm(proc)\n"
+        "    except Exception as exc:\n"
+        "        errors.append(repr(exc))\n"
+        "t = threading.Thread(target=job)\n"
+        "t.start(); t.join()\n"
+        "assert not errors, errors\n"
+        "assert 'vad' in proc.userdata\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code], check=False, capture_output=True, text=True, timeout=120
+    )
+    assert done.returncode == 0, done.stderr
