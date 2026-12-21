@@ -58,6 +58,7 @@ from .worker import (
     build_tts,
     build_turn_handling,
     build_vad,
+    preload_plugins,
     wire_transcript_capture,
 )
 
@@ -158,6 +159,7 @@ def main() -> None:
     # them in Settings (.env), so pass them through explicitly to WorkerOptions.
     settings = get_settings()
     init_observability(settings)
+    preload_plugins()
     cli.run_app(
         WorkerOptions(
             entrypoint_fnc=entrypoint,

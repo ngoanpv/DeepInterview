@@ -18,6 +18,8 @@ scoring are deferred to a shutdown callback so they never block a turn.
 
 from __future__ import annotations
 
+import importlib
+
 from livekit.agents import (
     AgentSession,
     JobContext,
@@ -589,6 +591,39 @@ def build_vad(proc: JobProcess | None = None):
     return silero.VAD.load()
 
 
+# Every plugin the factories in this module (and the coach worker) import lazily.
+_LAZY_PLUGINS = (
+    "silero",
+    "openai",
+    "deepgram",
+    "soniox",
+    "cartesia",
+    "elevenlabs",
+    "google",
+    "turn_detector.multilingual",
+)
+
+
+def preload_plugins() -> None:
+    """Import the lazily used LiveKit plugins on the main thread.
+
+    Importing a plugin registers it, and LiveKit only allows that on the main
+    thread. On Linux/macOS each job is its own process, so the lazy imports in
+    ``prewarm`` and the ``build_*`` factories satisfy that. On Windows the SDK
+    runs jobs as THREADS, so the same imports raise "Plugins must be registered
+    on the main thread" and no interview can start. Once a plugin is imported
+    here, the later lazy import is a plain ``sys.modules`` lookup.
+
+    Call it from ``main()`` before ``cli.run_app``. A plugin that isn't installed
+    is skipped: the factories already handle a missing provider.
+    """
+    for name in _LAZY_PLUGINS:
+        try:
+            importlib.import_module(f"livekit.plugins.{name}")
+        except Exception as exc:  # noqa: BLE001 - optional plugins must never block startup
+            log.debug("preload_plugins: %s unavailable (%s)", name, exc)
+
+
 def prewarm(proc: JobProcess) -> None:
     """Load the VAD model once per job process (LiveKit prewarm best practice).
 
@@ -971,6 +1006,7 @@ def main() -> None:
     # them in Settings (.env), so pass them through explicitly to WorkerOptions.
     settings = get_settings()
     init_observability(settings)
+    preload_plugins()
     cli.run_app(
         WorkerOptions(
             entrypoint_fnc=entrypoint,
